@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Mappatura Specie — Ovindoli</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2c5530">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:14px;display:flex;height:100vh;overflow:hidden;background:#f4f1ec}
+#sidebar{width:300px;background:#2c5530;color:#fff;display:flex;flex-direction:column;flex-shrink:0;transition:left 0.2s}
+#sidebar h1{padding:12px;font-size:14px;background:#1e3a22;border-bottom:1px solid #4a7c59;letter-spacing:0.3px}
+#sidebar-filter{padding:8px;display:flex;flex-direction:column;gap:6px}
+#sidebar-filter input,#sidebar-filter select{width:100%;padding:6px 8px;border-radius:4px;border:none;font-size:13px}
+#sidebar-list{flex:1;overflow-y:auto}
+.ri-item{padding:8px 12px;cursor:pointer;border-bottom:1px solid #3a6e3f;user-select:none}
+.ri-item:hover{background:#3a6e3f}
+.ri-item.active{background:#4a7c59}
+.ri-num{font-weight:bold;font-size:13px;font-style:italic}
+.ri-sub{font-size:11px;opacity:0.85;margin-top:2px}
+#sidebar-btns{padding:8px;display:flex;flex-direction:column;gap:6px;background:#1e3a22}
+#sidebar-btns button{padding:8px;border:none;border-radius:4px;cursor:pointer;font-size:13px;font-weight:bold}
+#btn-new{background:#4a7c59;color:white}
+#btn-save{background:#c8a415;color:#1a1a00}
+#btn-export{background:#555;color:white}
+#stor-wrap{padding:4px 8px 6px;background:#1e3a22;font-size:10px;color:#aaa}
+#main{flex:1;overflow-y:auto;padding:16px}
+#no-sel{text-align:center;color:#888;margin-top:80px}
+#no-sel p{font-size:32px;margin-bottom:8px}
+#detail{display:none}
+#pt-hdr{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+#pt-title{font-size:19px;font-weight:bold;color:#2c5530;font-style:italic}
+#pt-dirty{font-size:11px;color:#c8a415;display:none}
+.card{background:white;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,0.1)}
+.card-title{font-size:12px;font-weight:bold;color:#2c5530;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;border-bottom:2px solid #4a7c59;padding-bottom:4px}
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.mf{display:flex;flex-direction:column}
+.mf label{font-size:11px;color:#666;margin-bottom:2px}
+.mf input,.mf select,.mf textarea{padding:6px 7px;border:1px solid #ccc;border-radius:4px;font-size:13px;font-family:Arial,sans-serif}
+.mf input:focus,.mf select:focus,.mf textarea:focus{outline:none;border-color:#4a7c59}
+.mf input[disabled]{background:#f3f3f3;color:#777}
+.add-sp-btn{padding:6px 12px;background:#4a7c59;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px}
+#gps-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.gps-dot{width:10px;height:10px;border-radius:50%;background:#999;flex-shrink:0}
+.gps-dot.on{background:#27ae60;animation:blink 1s infinite}
+.gps-dot.err{background:#e74c3c}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+#gps-txt{font-size:12px}
+.gps-btn{padding:6px 11px;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:bold}
+#btn-gstart{background:#27ae60;color:white}
+#btn-gstop{background:#e74c3c;color:white;display:none}
+#btn-gacq{background:#2980b9;color:white;display:none}
+#addsp-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center}
+#addsp-modal.show{display:flex}
+#addsp-box{background:white;border-radius:8px;padding:18px;width:420px;max-width:92vw;box-shadow:0 4px 20px rgba(0,0,0,0.3)}
+#addsp-box h3{margin-bottom:10px;color:#2c5530;font-size:16px}
+#addsp-input{padding:8px;border:1px solid #ccc;border-radius:4px;font-size:14px;width:100%}
+#addsp-box .btn-row{display:flex;gap:8px;margin-top:10px}
+#addsp-box .btn-row button{flex:1;padding:8px;border:none;border-radius:4px;cursor:pointer;font-size:13px;font-weight:bold}
+#addsp-ok{background:#4a7c59;color:white}
+#addsp-cancel{background:#eee;color:#333}
+#sidebar-toggle{display:none;position:fixed;top:10px;left:10px;z-index:200;background:#2c5530;color:white;border:none;border-radius:4px;padding:6px 10px;cursor:pointer;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,0.3)}
+.warn-badge{color:#e74c3c;font-weight:bold}
+@media(max-width:700px){
+#sidebar-toggle{display:block}
+#sidebar{position:fixed;left:-300px;top:0;bottom:0;z-index:150}
+#sidebar.open{left:0}
+#main{padding-top:50px}
+}
+</style>
+</head>
+<body>
+<button id="sidebar-toggle" onclick="toggleSb()">&#9776;</button>
+
+<div id="sidebar">
+  <h1>&#127800; Mappatura Specie &mdash; Ovindoli</h1>
+  <div id="sidebar-filter">
+    <input type="text" id="flt" placeholder="Cerca specie, note, data..." oninput="renderSb()">
+    <select id="fltSpecie" onchange="renderSb()"><option value="">Tutte le specie</option></select>
+  </div>
+  <div id="sidebar-list"></div>
+  <div id="stor-wrap"><span id="stor-txt">0 punti salvati</span></div>
+  <div id="sidebar-btns">
+    <button id="btn-new" onclick="newPunto()">+ Nuovo punto</button>
+    <button id="btn-save" onclick="doSave()">&#128190; Salva</button>
+    <button id="btn-export" onclick="exportCsv()">&#8659; Esporta CSV (QGIS)</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="no-sel"><p>&#127800;</p><p>Seleziona un punto dalla lista<br>o crea un nuovo punto di mappatura</p></div>
+  <div id="detail">
+    <div id="pt-hdr">
+      <span id="pt-title">Punto #</span>
+      <span id="pt-dirty">(modificato &mdash; ricorda di salvare)</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Specie e conteggio</div>
+      <div class="meta-grid">
+        <div class="mf" style="grid-column:1/-1"><label>Specie</label>
+          <select id="f-specie" onchange="upMeta('specie',this.value)"></select>
+        </div>
+        <div class="mf"><label>Data</label><input id="f-data" type="date" onchange="upMeta('data',this.value)"></div>
+        <div class="mf"><label>N. individui (esatto)</label><input id="f-nIndividui" type="number" min="0" step="1" placeholder="es. 14" onchange="upMeta('nIndividui',this.value)"></div>
+        <div class="mf"><label>Classe abbondanza</label>
+          <select id="f-classe" onchange="upMeta('classeAbbondanza',this.value)">
+            <option value="">&mdash;</option>
+            <option value="1">1 (individuo isolato)</option>
+            <option value="2-5">2-5</option>
+            <option value="6-10">6-10</option>
+            <option value="11-50">11-50</option>
+            <option value="51-100">51-100</option>
+            <option value="&gt;100">&gt;100</option>
+          </select>
+        </div>
+        <div class="mf"><label>Raggio stimato nucleo (m)</label><input id="f-raggio" type="number" min="0" step="0.5" placeholder="facoltativo" onchange="upMeta('raggio',this.value)"></div>
+      </div>
+      <div style="margin-top:10px"><button class="add-sp-btn" onclick="showAddSpecie()">+ Aggiungi nuova specie all'elenco</button></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Note</div>
+      <textarea id="f-note" rows="3" style="width:100%" onchange="upMeta('note',this.value)" placeholder="Annotazioni libere..."></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Posizione GPS (WGS84)</div>
+      <div id="gps-row">
+        <div id="gps-dot" class="gps-dot"></div>
+        <span id="gps-txt">GPS non attivo</span>
+        <button class="gps-btn" id="btn-gstart" onclick="startGps()">Avvia GPS</button>
+        <button class="gps-btn" id="btn-gstop" onclick="stopGps()">Stop GPS</button>
+        <button class="gps-btn" id="btn-gacq" onclick="acquireGps()">Acquisisci Posizione</button>
+      </div>
+      <div class="meta-grid">
+        <div class="mf"><label>Latitudine</label><input id="f-lat" type="text" placeholder="es. 42.123456" onchange="upMeta('lat',this.value)"></div>
+        <div class="mf"><label>Longitudine</label><input id="f-lon" type="text" placeholder="es. 13.654321" onchange="upMeta('lon',this.value)"></div>
+        <div class="mf"><label>Altitudine (m)</label><input id="f-alt" type="text" onchange="upMeta('alt',this.value)"></div>
+        <div class="mf"><label>Precisione GPS (m)</label><input id="f-accuracy" type="text" disabled></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="addsp-modal">
+  <div id="addsp-box">
+    <h3>Aggiungi nuova specie</h3>
+    <input type="text" id="addsp-input" placeholder="Nome scientifico completo (es. Orchis mascula L.)" onkeydown="if(event.key==='Enter')confirmAddSpecie()">
+    <div class="btn-row">
+      <button id="addsp-ok" onclick="confirmAddSpecie()">Aggiungi</button>
+      <button id="addsp-cancel" onclick="closeAddSpecie()">Annulla</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var SK = 'ovindoli_popolazioni_v1';
+var DEFAULT_SPECIES = [
+"Orchis spitzelii Saut. ex W.D.J. Koch",
+"Coeloglossum viride (L.) Hartm.",
+"Orchis pallens L.",
+"Dactylorhiza sambucina (L.) Soó",
+"Gymnadenia conopsea (L.) R.Br.",
+"Epipactis atrorubens (Hoffm.) Besser",
+"Gentiana lutea L. subsp. lutea",
+"Cynoglossum magellense Ten.",
+"Primula auricula L.",
+"Pulsatilla alpina (L.) Delarbre subsp. millefoliata (Bertol.) D.M.Moser",
+"Papaver alpinum subsp. alpinum L.",
+"Mentha arvensis L.",
+"Cymbalaria pallida (Ten.) Wettst."
+];
+
+var state = {punti:[], speciesList: DEFAULT_SPECIES.slice(), nextId:1};
+var curId = null;
+var dirty = false;
+var gpsWId = null;
+var gpsLast = null;
+
+function init() {
+    var saved = null;
+    try { saved = localStorage.getItem(SK); } catch(e) {}
+    if (saved) {
+        try {
+            var parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.punti) && Array.isArray(parsed.speciesList)) {
+                state = parsed;
+            }
+        } catch(e) {}
+    }
+    renderSpecieOptions();
+    renderSb();
+    updateStor();
+}
+
+function pad(n) { return n<10 ? '0'+n : String(n); }
+
+function escH(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getPunto(id) {
+    for (var i=0; i<state.punti.length; i++) {
+        if (state.punti[i].id === id) return state.punti[i];
+    }
+    return null;
+}
+
+function markDirty() {
+    dirty = true;
+    document.getElementById('pt-dirty').style.display = 'inline';
+}
+
+function doSave() {
+    try {
+        localStorage.setItem(SK, JSON.stringify(state));
+        dirty = false;
+        document.getElementById('pt-dirty').style.display = 'none';
+        updateStor();
+        var btn = document.getElementById('btn-save');
+        btn.textContent = '✓ Salvato!';
+        setTimeout(function(){ btn.innerHTML = '&#128190; Salva'; }, 1600);
+    } catch(e) {
+        alert('Errore salvataggio: LocalStorage potrebbe essere pieno.\n' + e.message);
+    }
+}
+
+function updateStor() {
+    try {
+        var d = localStorage.getItem(SK);
+        var kb = d ? Math.round(d.length*2/1024) : 0;
+        document.getElementById('stor-txt').textContent = state.punti.length+' punti salvati · '+kb+'KB';
+    } catch(e) {}
+}
+
+function toggleSb() {
+    document.getElementById('sidebar').classList.toggle('open');
+}
+
+function renderSpecieOptions() {
+    var list = state.speciesList.slice().sort();
+    var selF = document.getElementById('f-specie');
+    var selFlt = document.getElementById('fltSpecie');
+    var curF = selF.value, curFlt = selFlt.value;
+    var opts = '';
+    for (var i=0; i<list.length; i++) opts += '<option value="'+escH(list[i])+'">'+escH(list[i])+'</option>';
+    selF.innerHTML = opts;
+    selFlt.innerHTML = '<option value="">Tutte le specie</option>'+opts;
+    if (curF) selF.value = curF;
+    if (curFlt) selFlt.value = curFlt;
+}
+
+function renderSb() {
+    var flt = document.getElementById('flt').value.toLowerCase();
+    var fltSp = document.getElementById('fltSpecie').value;
+    var pts = state.punti.slice().sort(function(a,b){ return b.id-a.id; });
+    var html = '';
+    for (var i=0; i<pts.length; i++) {
+        var p = pts[i];
+        if (fltSp && p.specie !== fltSp) continue;
+        if (flt && !(
+            p.specie.toLowerCase().indexOf(flt)>=0 ||
+            (p.note||'').toLowerCase().indexOf(flt)>=0 ||
+            (p.data||'').toLowerCase().indexOf(flt)>=0
+        )) continue;
+        var act = p.id===curId ? ' active' : '';
+        var cnt = p.nIndividui ? p.nIndividui+' ind.' : (p.classeAbbondanza ? p.classeAbbondanza+' ind.' : 'n.d.');
+        var warn = (!p.lat || !p.lon) ? ' <span class="warn-badge">&#9888; no GPS</span>' : '';
+        html += '<div class="ri-item'+act+'" onclick="selPunto('+p.id+')">'+
+            '<div class="ri-num">'+escH(p.specie)+'</div>'+
+            '<div class="ri-sub">'+(p.data||'&mdash;')+' &bull; '+cnt+warn+'</div>'+
+            '</div>';
+    }
+    if (!html) html = '<div style="padding:12px;opacity:0.6;text-align:center;font-size:13px">Nessun punto trovato</div>';
+    document.getElementById('sidebar-list').innerHTML = html;
+}
+
+function selPunto(id) {
+    curId = id;
+    renderSb();
+    renderDetail();
+    if (window.innerWidth<=700) document.getElementById('sidebar').classList.remove('open');
+}
+
+function renderDetail() {
+    var p = getPunto(curId);
+    document.getElementById('no-sel').style.display = p ? 'none' : 'block';
+    document.getElementById('detail').style.display = p ? 'block' : 'none';
+    if (!p) return;
+
+    document.getElementById('pt-title').textContent = 'Punto #'+p.id+' — '+p.specie;
+    document.getElementById('pt-dirty').style.display = dirty ? 'inline' : 'none';
+
+    document.getElementById('f-specie').value = p.specie||'';
+    document.getElementById('f-data').value = p.data||'';
+    document.getElementById('f-nIndividui').value = p.nIndividui||'';
+    document.getElementById('f-classe').value = p.classeAbbondanza||'';
+    document.getElementById('f-raggio').value = p.raggio||'';
+    document.getElementById('f-note').value = p.note||'';
+    document.getElementById('f-lat').value = p.lat||'';
+    document.getElementById('f-lon').value = p.lon||'';
+    document.getElementById('f-alt').value = p.alt||'';
+    document.getElementById('f-accuracy').value = p.accuracy ? p.accuracy+' m' : '';
+}
+
+function upMeta(field, val) {
+    var p = getPunto(curId); if (!p) return;
+    p[field] = val;
+    markDirty();
+    if (field==='specie') document.getElementById('pt-title').textContent = 'Punto #'+p.id+' — '+p.specie;
+    if (field==='specie'||field==='data'||field==='nIndividui'||field==='classeAbbondanza'||field==='lat'||field==='lon') renderSb();
+}
+
+function newPunto() {
+    var d = new Date();
+    var iso = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    var nid = state.nextId++;
+    state.punti.push({
+        id: nid, specie: state.speciesList[0]||'', data: iso,
+        nIndividui:'', classeAbbondanza:'', raggio:'', note:'',
+        lat:'', lon:'', alt:'', accuracy:''
+    });
+    doSave();
+    selPunto(nid);
+}
+
+/* ---- Aggiungi specie ---- */
+function showAddSpecie() {
+    document.getElementById('addsp-input').value = '';
+    document.getElementById('addsp-modal').className = 'show';
+    setTimeout(function(){ document.getElementById('addsp-input').focus(); }, 60);
+}
+
+function closeAddSpecie() {
+    document.getElementById('addsp-modal').className = '';
+}
+
+function confirmAddSpecie() {
+    var v = document.getElementById('addsp-input').value.trim();
+    if (v.length<3) { alert('Inserisci un nome scientifico valido (min. 3 caratteri)'); return; }
+    for (var i=0; i<state.speciesList.length; i++) {
+        if (state.speciesList[i].toLowerCase()===v.toLowerCase()) {
+            alert('Specie già presente nell\'elenco');
+            closeAddSpecie();
+            return;
+        }
+    }
+    state.speciesList.push(v);
+    renderSpecieOptions();
+    var p = getPunto(curId);
+    if (p) {
+        p.specie = v;
+        document.getElementById('f-specie').value = v;
+        document.getElementById('pt-title').textContent = 'Punto #'+p.id+' — '+p.specie;
+        markDirty();
+        renderSb();
+    }
+    doSave();
+    closeAddSpecie();
+}
+
+/* ---- GPS ---- */
+function startGps() {
+    if (!navigator.geolocation) { alert('GPS non disponibile su questo dispositivo'); return; }
+    document.getElementById('btn-gstart').style.display='none';
+    document.getElementById('btn-gstop').style.display='inline-block';
+    document.getElementById('btn-gacq').style.display='inline-block';
+    document.getElementById('gps-dot').className='gps-dot on';
+    document.getElementById('gps-txt').textContent='Acquisizione GPS...';
+    gpsWId = navigator.geolocation.watchPosition(onGpsOk, onGpsErr,
+        {enableHighAccuracy:true, maximumAge:1000, timeout:15000});
+}
+
+function stopGps() {
+    if (gpsWId!==null) { navigator.geolocation.clearWatch(gpsWId); gpsWId=null; }
+    document.getElementById('btn-gstart').style.display='inline-block';
+    document.getElementById('btn-gstop').style.display='none';
+    document.getElementById('btn-gacq').style.display='none';
+    document.getElementById('gps-dot').className='gps-dot';
+    document.getElementById('gps-txt').textContent='GPS non attivo';
+    gpsLast=null;
+}
+
+function onGpsOk(pos) {
+    gpsLast=pos;
+    var lat=pos.coords.latitude, lon=pos.coords.longitude;
+    var acc=pos.coords.accuracy, alt=pos.coords.altitude;
+    document.getElementById('gps-txt').textContent='GPS attivo — precisione: '+Math.round(acc)+'m  |  '+lat.toFixed(6)+'°, '+lon.toFixed(6)+'°'+(alt!==null?'  Alt: '+Math.round(alt)+'m':'');
+}
+
+function onGpsErr(err) {
+    document.getElementById('gps-dot').className='gps-dot err';
+    document.getElementById('gps-txt').textContent='Errore GPS: '+err.message;
+}
+
+function acquireGps() {
+    if (!gpsLast) { alert('Nessun fix GPS disponibile. Aspetta l\'acquisizione della posizione.'); return; }
+    var p=getPunto(curId); if (!p) return;
+    p.lat = gpsLast.coords.latitude.toFixed(7);
+    p.lon = gpsLast.coords.longitude.toFixed(7);
+    p.accuracy = Math.round(gpsLast.coords.accuracy);
+    if (gpsLast.coords.altitude!==null) p.alt = Math.round(gpsLast.coords.altitude);
+    document.getElementById('f-lat').value = p.lat;
+    document.getElementById('f-lon').value = p.lon;
+    document.getElementById('f-alt').value = p.alt||'';
+    document.getElementById('f-accuracy').value = p.accuracy+' m';
+    markDirty();
+    renderSb();
+    var b=document.getElementById('btn-gacq');
+    b.textContent='✓ Acquisito!';
+    setTimeout(function(){ b.textContent='Acquisisci Posizione'; },2000);
+}
+
+/* ---- Export CSV per QGIS ---- */
+function exportCsv() {
+    if (!state.punti.length) { alert('Nessun punto presente'); return; }
+    var pts = state.punti.slice().sort(function(a,b){ return a.id-b.id; });
+    var missing = 0;
+    for (var i=0; i<pts.length; i++) if (!pts[i].lat || !pts[i].lon) missing++;
+    if (missing>0) {
+        if (!confirm(missing+' punto/i senza coordinate GPS verranno esportati con campi lon/lat vuoti e non saranno visibili su QGIS come geometria. Continuare comunque?')) return;
+    }
+    var rows = [['id','specie','data','n_individui','classe_abbondanza','raggio_stimato_m','note','lon','lat','altitudine_m','precisione_gps_m']];
+    for (var i=0; i<pts.length; i++) {
+        var p = pts[i];
+        rows.push([p.id, p.specie, p.data||'', p.nIndividui||'', p.classeAbbondanza||'', p.raggio||'', p.note||'', p.lon||'', p.lat||'', p.alt||'', p.accuracy||'']);
+    }
+    downloadCsv(rows, 'ovindoli_popolazioni_specie.csv');
+}
+
+function downloadCsv(rows, filename) {
+    var csv = rows.map(function(row){
+        return row.map(function(c){
+            var s = String(c===null||c===undefined?'':c);
+            if (s.indexOf(',')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0||s.indexOf('\r')>=0)
+                s = '"'+s.replace(/"/g,'""')+'"';
+            return s;
+        }).join(',');
+    }).join('\n');
+    var blob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('sw.js').catch(function(e) {
+            console.warn('Service worker non registrato:', e);
+        });
+    });
+}
+</script>
+</body>
+</html>
