@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coach Allenamenti — Corsa e Trail</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2c5530">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:14px;background:#f4f1ec;color:#222;min-height:100vh}
+.wrap{max-width:720px;margin:0 auto;padding:14px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+header h1{color:#2c5530;font-size:19px}
+#btn-settings{background:none;border:none;font-size:22px;cursor:pointer;padding:4px 8px}
+.card{background:white;border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.card-title{font-size:12px;font-weight:bold;color:#2c5530;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;border-bottom:2px solid #4a7c59;padding-bottom:4px}
+label{display:block;font-size:12px;color:#555;margin:8px 0 3px}
+input[type=text],input[type=password],textarea{width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit}
+textarea{resize:vertical}
+.btn{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:bold;background:#4a7c59;color:white}
+.btn:hover{background:#3a6e3f}
+.btn.secondary{background:#eee;color:#333}
+.btn.secondary:hover{background:#ddd}
+.btn:disabled{opacity:0.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{font-size:11px;color:#888;margin-top:4px;line-height:1.4}
+.warn{background:#fff6e0;border:1px solid #e8d190;border-radius:8px;padding:10px;font-size:12px;color:#6b5400;margin-bottom:10px;line-height:1.5}
+#settings-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px 10px}
+#settings-modal.show{display:flex}
+#settings-box{background:white;border-radius:10px;padding:18px;width:520px;max-width:100%;box-shadow:0 4px 20px rgba(0,0,0,0.3)}
+#settings-box h2{color:#2c5530;font-size:16px;margin-bottom:10px}
+#sync-status{font-size:12px;color:#666;flex:1}
+#chat-log{max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.msg{padding:10px 12px;border-radius:10px;max-width:88%;line-height:1.45;white-space:pre-wrap}
+.msg.user{background:#4a7c59;color:white;align-self:flex-end;border-bottom-right-radius:2px}
+.msg.assistant{background:#f0ede4;color:#222;align-self:flex-start;border-bottom-left-radius:2px}
+.msg.system-note{background:none;color:#999;font-style:italic;font-size:12px;align-self:center}
+#chat-input-row{display:flex;gap:8px}
+#chat-input{flex:1}
+#empty-chat{color:#888;text-align:center;padding:30px 10px;font-size:13px}
+.badge{font-size:10px;background:#e5f0e8;color:#2c5530;border-radius:10px;padding:2px 8px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>&#127939; Coach Allenamenti</h1>
+    <button id="btn-settings" onclick="openSettings()" title="Impostazioni">&#9881;&#65039;</button>
+  </header>
+
+  <div class="card" id="sync-card">
+    <div class="card-title">Dati allenamenti (Intervals.icu)</div>
+    <div class="row">
+      <button class="btn" id="btn-sync" onclick="syncIntervals()">&#8635; Sincronizza</button>
+      <span id="sync-status">Non ancora sincronizzato</span>
+    </div>
+    <div id="sync-error" class="warn" style="display:none"></div>
+    <div id="manual-fallback" style="display:none;margin-top:10px">
+      <label>Incolla qui il JSON scaricato manualmente da Intervals.icu (attivit&agrave; + eventi):</label>
+      <textarea id="manual-json" rows="4" placeholder='{"activities":[...],"wellness":[...],"events":[...]}'></textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="btn secondary" onclick="loadManualJson()">Carica dati incollati</button>
+      </div>
+      <div class="hint">Puoi ottenere questi dati aprendo (con il tuo browser, sar&agrave; richiesta la password = la tua API key) URL come:<br>
+      <code>https://intervals.icu/api/v1/athlete/i&lt;ID&gt;/activities?oldest=2026-06-01&amp;newest=2026-07-01</code></div>
+    </div>
+  </div>
+
+  <div class="card" id="chat-card">
+    <div class="card-title">Parla con il coach</div>
+    <div id="chat-log"><div id="empty-chat">Racconta come ti senti oggi (stanchezza, sonno, gambe pesanti...) oppure chiedi come modulare l'allenamento previsto da Humango.</div></div>
+    <div id="chat-input-row">
+      <textarea id="chat-input" rows="2" placeholder="Es. Oggi Humango mi ha messo ripetute ma ho dormito male, gambe pesanti..."></textarea>
+      <button class="btn" id="btn-send" onclick="sendMessage()">Invia</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn secondary" onclick="clearChat()">Nuova conversazione</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-modal">
+  <div id="settings-box">
+    <h2>Impostazioni</h2>
+    <div class="warn">
+      Le chiavi API vengono salvate solo nel browser di questo dispositivo (localStorage) e inviate direttamente dal browser a Intervals.icu e Anthropic. Non usare un dispositivo condiviso o non fidato, e non condividere l'URL di questa pagina con la chiave gi&agrave; salvata.
+    </div>
+    <label>Intervals.icu &mdash; Athlete ID <span class="hint">(es. i123456, visibile nell'URL del tuo account)</span></label>
+    <input type="text" id="in-athlete-id" placeholder="i123456">
+    <label>Intervals.icu &mdash; API Key <span class="hint">(Impostazioni &rarr; Developer Settings su intervals.icu)</span></label>
+    <input type="password" id="in-intervals-key">
+    <label>Anthropic API Key <span class="hint">(da console.anthropic.com &mdash; <b>non</b> l'abbonamento Claude Pro, che non d&agrave; accesso alle API)</span></label>
+    <input type="password" id="in-anthropic-key" placeholder="sk-ant-...">
+    <div class="hint" style="margin-top:8px">L'abbonamento Claude Pro serve per chattare su claude.ai, ma questa pagina chiama l'API Anthropic direttamente e richiede una chiave API separata con il proprio credito (a consumo, pochi centesimi a conversazione con questo utilizzo).</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" onclick="saveSettings()">Salva</button>
+      <button class="btn secondary" onclick="closeSettings()">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+let AnthropicCtor = null;
+async function loadAnthropicSdk() {
+  if (AnthropicCtor) return AnthropicCtor;
+  const mod = await import("https://esm.sh/@anthropic-ai/sdk");
+  AnthropicCtor = mod.default;
+  return AnthropicCtor;
+}
+
+const LS = {
+  athleteId: 'coach_intervals_athlete_id',
+  intervalsKey: 'coach_intervals_key',
+  anthropicKey: 'coach_anthropic_key',
+  data: 'coach_data_cache',
+  chat: 'coach_chat_history'
+};
+
+const MODEL = 'claude-sonnet-5';
+
+function getSettings() {
+  return {
+    athleteId: localStorage.getItem(LS.athleteId) || '',
+    intervalsKey: localStorage.getItem(LS.intervalsKey) || '',
+    anthropicKey: localStorage.getItem(LS.anthropicKey) || ''
+  };
+}
+
+window.openSettings = function() {
+  const s = getSettings();
+  document.getElementById('in-athlete-id').value = s.athleteId;
+  document.getElementById('in-intervals-key').value = s.intervalsKey;
+  document.getElementById('in-anthropic-key').value = s.anthropicKey;
+  document.getElementById('settings-modal').classList.add('show');
+};
+
+window.closeSettings = function() {
+  document.getElementById('settings-modal').classList.remove('show');
+};
+
+window.saveSettings = function() {
+  localStorage.setItem(LS.athleteId, document.getElementById('in-athlete-id').value.trim());
+  localStorage.setItem(LS.intervalsKey, document.getElementById('in-intervals-key').value.trim());
+  localStorage.setItem(LS.anthropicKey, document.getElementById('in-anthropic-key').value.trim());
+  closeSettings();
+};
+
+function ensureSettingsPresent() {
+  const s = getSettings();
+  if (!s.anthropicKey) {
+    openSettings();
+    return false;
+  }
+  return true;
+}
+
+function fmtDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+async function fetchIntervals(path, athleteId, key) {
+  const url = 'https://intervals.icu/api/v1/athlete/' + encodeURIComponent(athleteId) + path;
+  const auth = btoa('API_KEY:' + key);
+  const resp = await fetch(url, { headers: { 'Authorization': 'Basic ' + auth } });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status + ' su ' + path);
+  return await resp.json();
+}
+
+window.syncIntervals = async function() {
+  const s = getSettings();
+  const statusEl = document.getElementById('sync-status');
+  const errEl = document.getElementById('sync-error');
+  errEl.style.display = 'none';
+  if (!s.athleteId || !s.intervalsKey) {
+    openSettings();
+    return;
+  }
+  statusEl.textContent = 'Sincronizzazione in corso...';
+  const btn = document.getElementById('btn-sync');
+  btn.disabled = true;
+  const today = new Date();
+  const oldest = new Date(today);
+  oldest.setDate(oldest.getDate() - 21);
+  const future = new Date(today);
+  future.setDate(future.getDate() + 4);
+  const qsPast = '?oldest=' + fmtDate(oldest) + '&newest=' + fmtDate(today);
+  const qsFuture = '?oldest=' + fmtDate(today) + '&newest=' + fmtDate(future);
+
+  const result = { activities: [], wellness: [], events: [], syncedAt: new Date().toISOString() };
+  const errors = [];
+
+  try {
+    result.activities = await fetchIntervals('/activities' + qsPast, s.athleteId, s.intervalsKey);
+  } catch (e) { errors.push('Attività: ' + e.message); }
+
+  try {
+    result.wellness = await fetchIntervals('/wellness' + qsPast, s.athleteId, s.intervalsKey);
+  } catch (e) { errors.push('Wellness: ' + e.message); }
+
+  try {
+    result.events = await fetchIntervals('/events' + qsFuture, s.athleteId, s.intervalsKey);
+  } catch (e) { errors.push('Eventi pianificati: ' + e.message); }
+
+  btn.disabled = false;
+
+  if (errors.length === 3) {
+    statusEl.textContent = 'Sincronizzazione fallita';
+    errEl.style.display = 'block';
+    errEl.innerHTML = 'Non sono riuscito a contattare Intervals.icu direttamente dal browser (probabile blocco CORS o chiave/ID errati):<br>' + errors.join('<br>') + '<br><br>Puoi usare il caricamento manuale qui sotto come alternativa.';
+    document.getElementById('manual-fallback').style.display = 'block';
+    return;
+  }
+
+  localStorage.setItem(LS.data, JSON.stringify(result));
+  statusEl.textContent = 'Sincronizzato: ' + result.activities.length + ' attività, ' + result.events.length + ' eventi pianificati (' + new Date().toLocaleTimeString('it-IT') + ')';
+  if (errors.length > 0) {
+    errEl.style.display = 'block';
+    errEl.innerHTML = 'Alcuni dati non sono stati recuperati: ' + errors.join('; ');
+  }
+};
+
+window.loadManualJson = function() {
+  const raw = document.getElementById('manual-json').value.trim();
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    const result = {
+      activities: parsed.activities || (Array.isArray(parsed) ? parsed : []),
+      wellness: parsed.wellness || [],
+      events: parsed.events || [],
+      syncedAt: new Date().toISOString()
+    };
+    localStorage.setItem(LS.data, JSON.stringify(result));
+    document.getElementById('sync-status').textContent = 'Dati manuali caricati (' + new Date().toLocaleTimeString('it-IT') + ')';
+    document.getElementById('sync-error').style.display = 'none';
+  } catch (e) {
+    alert('JSON non valido: ' + e.message);
+  }
+};
+
+function getCachedData() {
+  const raw = localStorage.getItem(LS.data);
+  return raw ? JSON.parse(raw) : null;
+}
+
+function buildContextSummary() {
+  const data = getCachedData();
+  if (!data) return 'Nessun dato sincronizzato da Intervals.icu al momento: rispondi basandoti solo su quanto ti dice l\'utente.';
+
+  let s = 'Dati sincronizzati da Intervals.icu il ' + new Date(data.syncedAt).toLocaleString('it-IT') + '.\n\n';
+
+  s += 'ULTIMI ALLENAMENTI (' + data.activities.length + '):\n';
+  data.activities.slice(-14).forEach(a => {
+    s += '- ' + (a.start_date_local || '').slice(0, 10) + ' ' + (a.type || '') + ' "' + (a.name || '') + '": ';
+    if (a.moving_time) s += Math.round(a.moving_time / 60) + 'min ';
+    if (a.distance) s += (a.distance / 1000).toFixed(1) + 'km ';
+    if (a.total_elevation_gain) s += 'D+' + Math.round(a.total_elevation_gain) + 'm ';
+    if (a.icu_training_load) s += 'carico=' + Math.round(a.icu_training_load) + ' ';
+    if (a.average_heartrate) s += 'FCmedia=' + Math.round(a.average_heartrate) + ' ';
+    if (a.perceived_exertion) s += 'RPE=' + a.perceived_exertion + ' ';
+    s += '\n';
+  });
+
+  if (data.wellness.length) {
+    s += '\nBENESSERE RECENTE (ultimi giorni disponibili):\n';
+    data.wellness.slice(-7).forEach(w => {
+      s += '- ' + (w.id || '') + ': ';
+      if (w.ctl != null) s += 'CTL(fitness)=' + Math.round(w.ctl) + ' ';
+      if (w.atl != null) s += 'ATL(fatica)=' + Math.round(w.atl) + ' ';
+      if (w.rampRate != null) s += 'ramp=' + w.rampRate.toFixed(1) + ' ';
+      if (w.restingHR != null) s += 'FCriposo=' + w.restingHR + ' ';
+      if (w.hrv != null) s += 'HRV=' + Math.round(w.hrv) + ' ';
+      if (w.sleepSecs != null) s += 'sonno=' + (w.sleepSecs / 3600).toFixed(1) + 'h ';
+      if (w.soreness != null) s += 'doloriMuscolari=' + w.soreness + '/4 ';
+      if (w.fatigue != null) s += 'fatica=' + w.fatigue + '/4 ';
+      s += '\n';
+    });
+  }
+
+  if (data.events.length) {
+    s += '\nPROSSIMI ALLENAMENTI PIANIFICATI (probabilmente da Humango, sincronizzati su Garmin):\n';
+    data.events.forEach(e => {
+      s += '- ' + (e.start_date_local || '').slice(0, 10) + ' "' + (e.name || '') + '"';
+      if (e.description) s += ': ' + e.description.replace(/\n/g, ' ');
+      if (e.icu_training_load) s += ' [carico previsto=' + Math.round(e.icu_training_load) + ']';
+      s += '\n';
+    });
+  } else {
+    s += '\nNessun allenamento pianificato trovato per i prossimi giorni.\n';
+  }
+
+  return s;
+}
+
+const SYSTEM_PROMPT_BASE = `Sei un coach esperto di corsa su strada e trail running. L'utente segue un piano di allenamento generato automaticamente da Humango (che carica gli allenamenti su Garmin Connect), e i dati oggettivi di allenamento arrivano da Intervals.icu (che aggrega Garmin/Strava).
+
+Il tuo compito: aiutare l'utente a interpretare come si sente (stanchezza, sonno, dolori, motivazione) insieme ai dati oggettivi, per decidere se seguire l'allenamento previsto da Humango cosi' com'e', modularlo (ridurre intensita'/volume), sostituirlo con un allenamento piu' leggero, o riposare.
+
+Linee guida:
+- Sii diretto e concreto: dai un consiglio chiaro (fai/modula/salta), non solo considerazioni generiche.
+- Tieni conto del trend di carico (CTL/ATL/ramp rate) quando disponibile: un ramp rate alto o un ATL molto sopra il CTL segnalano rischio di sovraccarico.
+- Se l'utente segnala segnali di allarme (dolore acuto, febbre, infortunio), consiglia sempre prudenza/riposo indipendentemente dal piano.
+- Non inventare dati che non ti sono stati forniti: se mancano informazioni chiave, chiedile.
+- Risposte brevi e pratiche (poche frasi), a meno che l'utente chieda un'analisi approfondita.`;
+
+function getChatHistory() {
+  const raw = localStorage.getItem(LS.chat);
+  return raw ? JSON.parse(raw) : [];
+}
+
+function saveChatHistory(history) {
+  localStorage.setItem(LS.chat, JSON.stringify(history));
+}
+
+function renderChat() {
+  const history = getChatHistory();
+  const log = document.getElementById('chat-log');
+  log.innerHTML = '';
+  if (history.length === 0) {
+    log.innerHTML = '<div id="empty-chat">Racconta come ti senti oggi (stanchezza, sonno, gambe pesanti...) oppure chiedi come modulare l\'allenamento previsto da Humango.</div>';
+    return;
+  }
+  history.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
+    div.textContent = m.content;
+    log.appendChild(div);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+window.clearChat = function() {
+  if (!confirm('Cancellare la conversazione corrente?')) return;
+  localStorage.removeItem(LS.chat);
+  renderChat();
+};
+
+window.sendMessage = async function() {
+  if (!ensureSettingsPresent()) return;
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const history = getChatHistory();
+  history.push({ role: 'user', content: text });
+  saveChatHistory(history);
+  input.value = '';
+  renderChat();
+
+  const btn = document.getElementById('btn-send');
+  btn.disabled = true;
+  const log = document.getElementById('chat-log');
+  const thinkingDiv = document.createElement('div');
+  thinkingDiv.className = 'msg system-note';
+  thinkingDiv.textContent = 'Il coach sta pensando...';
+  log.appendChild(thinkingDiv);
+  log.scrollTop = log.scrollHeight;
+
+  try {
+    const Anthropic = await loadAnthropicSdk();
+    const s = getSettings();
+    const client = new Anthropic({ apiKey: s.anthropicKey, dangerouslyAllowBrowser: true });
+    const systemPrompt = SYSTEM_PROMPT_BASE + '\n\n---\n' + buildContextSummary();
+
+    const response = await client.messages.create({
+      model: MODEL,
+      max_tokens: 1500,
+      system: systemPrompt,
+      output_config: { effort: 'medium' },
+      messages: history.map(m => ({ role: m.role, content: m.content }))
+    });
+
+    const textBlock = response.content.find(b => b.type === 'text');
+    const replyText = textBlock ? textBlock.text : '(nessuna risposta testuale)';
+
+    history.push({ role: 'assistant', content: replyText });
+    saveChatHistory(history);
+  } catch (e) {
+    history.push({ role: 'assistant', content: 'Errore nel contattare Claude: ' + e.message });
+    saveChatHistory(history);
+  } finally {
+    btn.disabled = false;
+    renderChat();
+  }
+};
+
+document.getElementById('chat-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    window.sendMessage();
+  }
+});
+
+renderChat();
+if (!getSettings().anthropicKey) {
+  openSettings();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
